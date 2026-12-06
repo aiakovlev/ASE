@@ -1,0 +1,626 @@
+<title>Bridge Lab</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Design wooden truss bridges, drive a truck across, and investigate which bridge type carries the most load per kilogram.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;600&family=Atkinson+Hyperlegible+Next:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a learning game for a science class
+   IDEA road signs and an engineer's site plan – green highway sign for the site, yellow sign for the test, diamond warnings
+   PICTURE the river valley drawn large on canvas, with the student's bridge and the test truck
+   COLOUR white panels, ink #17212b, highway green #0b6e4f, sign yellow #ffc72c, tension red, compression blue, timber tan
+   TYPE Atkinson Hyperlegible Next 800 + regular, Atkinson Hyperlegible Mono for figures
+   LAYOUT laptop: canvas left, 340px panel right; phone: canvas first, then panel */
+:root{
+  --bg:#eef1ee; --card:#ffffff; --card2:#f6f8f6; --ink:#17212b; --muted:#56626b; --line:#d6ddd8;
+  --green:#0b6e4f; --green-ink:#ffffff; --yellow:#ffc72c; --yellow-ink:#17212b;
+  --tension:#d13c27; --compression:#1f63cf; --ok:#13804f; --bad:#c62d1f; --warn:#b26a00;
+  --shadow:0 1px 2px rgba(20,30,40,.08);
+  --font:'Atkinson Hyperlegible Next', Verdana, serif;
+  --mono:'Atkinson Hyperlegible Mono', 'Atkinson Hyperlegible Next', Verdana, serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0d1311; --card:#151c19; --card2:#1b2420; --ink:#e7eeea; --muted:#9db0a6; --line:#2b3732;
+    --green:#11865f; --tension:#ff7a63; --compression:#5c9bff; --ok:#3fbf7f; --bad:#ff6b5b; --warn:#f0b13c;
+    --shadow:none;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0d1311; --card:#151c19; --card2:#1b2420; --ink:#e7eeea; --muted:#9db0a6; --line:#2b3732;
+  --green:#11865f; --tension:#ff7a63; --compression:#5c9bff; --ok:#3fbf7f; --bad:#ff6b5b; --warn:#f0b13c;
+  --shadow:none;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--font);overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* top bar */
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px max(2vw,16px,env(safe-area-inset-right,0px)) 10px max(2vw,16px,env(safe-area-inset-left,0px));padding-top:max(10px,env(safe-area-inset-top,0px));background:var(--card);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:-.01em}
+.brand svg{flex:none}
+.ic{flex:none}
+.sitesign{display:flex;flex-direction:column;align-items:flex-start;gap:1px;background:var(--green);color:var(--green-ink);border:3px solid var(--green);outline:2px solid #fff;outline-offset:-6px;border-radius:9px;padding:7px 14px;font-weight:800;font-size:16px;line-height:1.15;text-align:left}
+:root[data-theme="dark"] .sitesign{outline-color:#dfe9e4}
+.sitesign small{display:block;font-weight:600;font-size:13px;opacity:.95;text-decoration:underline;text-underline-offset:2px}
+.sitestrip{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.sitestrip button{min-width:40px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--card2);font-weight:800;font-size:15px;position:relative;padding:0 6px}
+.sitestrip button:hover{border-color:var(--green)}
+.sitestrip button[aria-current="true"]{background:var(--green);border-color:var(--green);color:#fff}
+.sitestrip button .ok{position:absolute;right:-4px;top:-5px;width:16px;height:16px;border-radius:50%;background:#e0a800;color:#17212b;font-size:11px;line-height:16px;text-align:center}
+.sitesign:hover{filter:brightness(1.08)}
+.top nav{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 13px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px}
+.btn:hover{background:var(--card2)}
+.btn:focus-visible,.seg button:focus-visible,.go:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.badge{background:var(--green);color:#fff;border-radius:99px;padding:0 7px;font-size:13px;font-family:var(--mono)}
+
+/* layout */
+.app{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:0;height:calc(100% - 66px);min-height:560px}
+.work{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+.group{display:flex;align-items:center;gap:6px}
+.group > span{font-size:13px;color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--card2)}
+.seg button{border:0;background:transparent;padding:7px 9px;min-height:38px;font-weight:600;font-size:14px;display:flex;align-items:center;gap:6px;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--card)}
+.seg button:disabled{opacity:.4;cursor:default}
+.sw{display:inline-block;width:18px;border-radius:2px;background:#c8955a;border:1px solid #7a5230}
+.toggle{display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer;user-select:none}
+.toggle input{width:18px;height:18px;accent-color:var(--green)}
+.stage{position:relative;flex:1;min-height:380px;overflow:hidden;background:#cfe8f3}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.4;box-shadow:0 4px 14px rgba(0,0,0,.18);max-width:260px;z-index:5}
+.tip b{font-weight:800}
+.tip .row{display:flex;justify-content:space-between;gap:14px}
+.toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px 8px 10px;font-size:14px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.18);z-index:6;max-width:min(560px,92%);transition:opacity .25s}
+.toast[hidden]{display:none}
+.diamond{flex:none;width:22px;height:22px;background:var(--yellow);border:2px solid #17212b;transform:rotate(45deg);border-radius:3px;display:grid;place-items:center}
+.toast.good .diamond{background:#13804f;border-color:#0b4f31}
+.toast.good .diamond i{color:#fff}
+.diamond i{transform:rotate(-45deg);font-style:normal;font-weight:800;font-size:13px;color:#17212b}
+.legend{position:absolute;right:10px;top:10px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;background:color-mix(in srgb,var(--card) 92%,transparent);border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-size:13px;z-index:4;max-width:calc(100% - 20px)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:26px;height:6px;border-radius:3px}
+.testbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 12px;background:var(--card);border-top:1px solid var(--line)}
+.testbar[hidden]{display:none}
+.testbar .pos{display:flex;align-items:center;gap:8px;flex:1 1 260px}
+.testbar input[type=range]{flex:1;accent-color:var(--green);height:28px}
+select{min-height:38px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:4px 8px;font-size:14px}
+
+/* side panel */
+.panel{overflow-y:auto;scroll-behavior:smooth;padding:14px 16px 24px;display:flex;flex-direction:column;gap:12px;background:var(--bg)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:var(--shadow)}
+.card h2{font-size:20px;line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}
+.card h3{font-size:15px;margin:0 0 8px}
+.card p{margin:0 0 8px;font-size:15px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.fact{background:var(--card2);border-radius:8px;padding:6px 8px}
+.fact small{display:block;font-size:13px;color:var(--muted)}
+.fact b{font-family:var(--mono);font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;background:var(--card2)}
+.chip.done{background:var(--green);border-color:var(--green);color:#fff}
+.rule{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:6px 0}
+.rule .diamond{width:16px;height:16px;margin:3px 3px 0}
+details.hint{font-size:14px;margin-top:8px}
+details.hint summary{cursor:pointer;font-weight:600;color:var(--green)}
+.stat{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.stat:last-child{border-bottom:0}
+.stat span{color:var(--muted)}
+.bar{height:8px;border-radius:99px;background:var(--card2);overflow:hidden;margin:2px 0 6px;border:1px solid var(--line)}
+.bar i{display:block;height:100%;background:var(--ok);border-radius:99px}
+.bar.over i{background:var(--bad)}
+.go{display:flex;align-items:center;justify-content:center;gap:10px;margin-left:auto;min-height:44px;padding:4px 16px 4px 12px;border:3px solid #17212b;border-radius:10px;background:var(--yellow);color:var(--yellow-ink);font-weight:800;font-size:16px;box-shadow:0 3px 0 #17212b;white-space:nowrap}
+.go .diamond{width:18px;height:18px}
+.go:active{transform:translateY(2px);box-shadow:0 1px 0 #17212b}
+.go:disabled{opacity:.55;cursor:default}
+.flash{animation:flash 1.2s ease-out 1}
+@keyframes flash{0%{box-shadow:0 0 0 4px var(--yellow)}100%{box-shadow:var(--shadow)}}
+.verdict{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:800;margin-bottom:6px}
+.verdict.pass{color:var(--ok)}
+.verdict.fail{color:var(--bad)}
+.stars{font-size:22px;letter-spacing:2px;color:#e0a800}
+.stars .off{color:var(--line)}
+.why{background:var(--card2);border-radius:8px;padding:8px 10px;font-size:14px;margin:8px 0}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn.primary{background:var(--green);color:#fff;border-color:var(--green)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{color:var(--bad)}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+
+/* dialogs */
+dialog{border:1px solid var(--line);border-radius:14px;padding:0;background:var(--card);color:var(--ink);width:min(980px,calc(100% - 24px));max-height:calc(100% - 24px)}
+dialog::backdrop{background:rgba(10,18,15,.55)}
+.dlghead{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:2}
+.dlghead h2{margin:0;font-size:22px;letter-spacing:-.01em}
+.dlghead .btn{margin-left:auto}
+.dlgbody{padding:16px 18px 20px}
+.levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.lvl{display:flex;flex-direction:column;gap:6px;text-align:left;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card2)}
+.lvl:hover{border-color:var(--green)}
+.lvl.current{outline:3px solid var(--green)}
+.lvl canvas{width:100%;height:120px;border-radius:8px;display:block}
+.lvl b{font-size:17px}
+.tabs{margin-left:8px}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--card)}
+.tgroup{margin:4px 0 18px}
+.tgroup h3{font-size:18px;margin:0 0 4px}
+.tgroup > p{margin:0 0 10px;font-size:15px;color:var(--muted)}
+.theory{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px;--wood:#cf9c60;--steel:#9aa3aa}
+.tcard{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--card2)}
+.tcard.wide{grid-column:1/-1}
+.tcard h3{margin:0 0 8px;font-size:18px}
+.tcard svg{width:100%;height:auto;display:block;margin:0 0 8px;background:var(--card);border-radius:8px;overflow:visible}
+.tcard.wide svg{max-width:760px;margin-inline:auto}
+.anat svg{min-width:560px}
+.tcard p,.tcard li{font-size:15px}
+.tcard ul{margin:0;padding-left:20px}
+.tcard svg .lbl,.tcard svg text.lbl{font-family:var(--font);font-size:13px;fill:var(--ink)}
+.tcard svg .lead{stroke:var(--muted);stroke-width:1.2;fill:none}
+.tcard table.nb td,.tcard table.nb th{padding:4px 6px}
+.gloss{display:grid;grid-template-columns:minmax(110px,max-content) minmax(0,1fr);gap:6px 18px;margin:0;align-items:baseline}
+.gloss dt{font-weight:800}
+.gloss dd{margin:0;font-size:15px}
+.types{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.type{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card2)}
+.type canvas{width:100%;height:130px;display:block;border-radius:8px;background:var(--card)}
+.type h3{margin:8px 0 4px;font-size:17px}
+.type p{margin:0;font-size:14px}
+.scroll{overflow-x:auto}
+table.nb{border-collapse:collapse;width:100%;font-size:14px}
+table.nb th,table.nb td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:middle}
+table.nb th{font-size:13px;color:var(--muted);font-weight:600}
+table.nb td.n{font-family:var(--mono);text-align:right;white-space:nowrap}
+table.nb canvas{width:110px;height:56px;display:block;border-radius:6px}
+.formrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:12px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
+label.f textarea{flex:1}
+label.f input,label.f select,label.f textarea{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card);font-weight:400;font-size:16px}
+textarea{resize:vertical;min-height:80px}
+.help{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.help h3{margin:0 0 6px;font-size:17px}
+.help p,.help li{font-size:15px}
+.help ul{padding-left:20px;margin:0}
+.formula{font-family:var(--mono);background:var(--card2);border-radius:6px;padding:2px 6px;white-space:nowrap}
+.viz{--s1:#00b894;--s2:#6a4ce2;--s3:#f2a600;--s4:#ee7fac;--s5:#008a17;--grid:#e6eae7;--axis:#9aa5a0}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .viz{--s1:#00a888;--s2:#9887ef;--s3:#d28e05;--s4:#e24d8b;--s5:#0aac23;--grid:#26302c;--axis:#5d6b65}}
+:root[data-theme="dark"] .viz{--s1:#00a888;--s2:#9887ef;--s3:#d28e05;--s4:#e24d8b;--s5:#0aac23;--grid:#26302c;--axis:#5d6b65}
+.graphctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.picks{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.picks button{display:inline-flex;align-items:center;gap:6px;min-height:34px;border:1px solid var(--line);border-radius:99px;background:var(--card2);padding:2px 11px;font-size:14px;font-weight:600}
+.picks button[aria-pressed="true"]{border-color:var(--ink);background:var(--card)}
+.picks button i{width:14px;height:4px;border-radius:2px;background:var(--line)}
+.gfig{position:relative;height:360px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.gfig svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+.gfig svg text{font-family:var(--font);font-size:13px;fill:var(--muted)}
+.gfig svg text.lab{fill:var(--ink);font-weight:700;paint-order:stroke;stroke:var(--card);stroke-width:4px}
+@media (max-width:600px){.gfig{height:300px}}
+kbd{font-family:var(--mono);font-size:13px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--card2)}
+
+@media (max-width:1500px){
+  .brand span{display:none}
+}
+@media (max-width:980px){
+  .app{grid-template-columns:minmax(0,1fr);height:auto}
+  .work{border-right:0}
+  .stage{flex:none;height:62vh;min-height:340px}
+  .panel{overflow:visible}
+}
+@media (max-width:600px){
+  .brand span{display:none}
+  .top nav .btn .lbl{display:none}
+  .facts{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .seg button{padding:7px 8px}
+  .go{width:100%;order:5}
+  .sitestrip button{min-width:36px}
+}
+@media (prefers-reduced-motion: reduce){ *{transition:none!important} }
+</style>
+
+<header class="top">
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="7" fill="#0b6e4f"/><path d="M5 23h24M7 23l5-9 5 9 5-9 5 9M12 14h10" stroke="#fff" stroke-width="2.4" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    <span>Bridge Lab</span>
+  </div>
+  <button class="sitesign" id="levelBtn" aria-haspopup="dialog"><span id="levelSign">Site 1 · Creek Crossing</span><small>Change site ▾</small></button>
+  <div class="sitestrip" id="siteStrip" role="group" aria-label="Choose a site"></div>
+  <button class="go" id="testBtn" title="Test the bridge (Space)"><span class="diamond" style="background:#17212b;border-color:#17212b"><i style="color:#ffc72c">▶</i></span><span id="testLabel">Test with the truck</span></button>
+  <nav>
+    <button class="btn" id="guideBtn" aria-haspopup="dialog"><svg class="ic" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15h16M3 15l3.5-7 3.5 7 3.5-7 3.5 7M6.5 8h7"/></svg><span class="lbl">Theory</span></button>
+    <button class="btn" id="notebookBtn" aria-haspopup="dialog"><svg class="ic" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h10v15H5a1.5 1.5 0 0 1-1.5-1.5V4A1.5 1.5 0 0 1 5 2.5z"/><path d="M7.5 6.5h5M7.5 9.5h5"/></svg><span class="lbl">Lab notebook</span> <span class="badge" id="nbCount">0</span></button>
+    <button class="btn" id="helpBtn" aria-haspopup="dialog"><svg class="ic" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><path d="M7.8 7.6a2.3 2.3 0 1 1 3.2 2.1c-.7.3-1 .8-1 1.5v.4"/><path d="M10 14.6v.1"/></svg><span class="lbl">How to play</span></button>
+  </nav>
+</header>
+
+<main class="app">
+  <section class="work">
+    <div class="toolbar" id="toolbar">
+      <div class="group">
+        <div class="seg" role="group" aria-label="Tool">
+          <button id="t-build" data-tool="build" title="Build members (B)"><svg class="ic" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l1.2-4.2L13.5 3.5l3 3-9.3 9.3z"/><path d="M11.5 5.5l3 3"/></svg> Build</button>
+          <button id="t-road" data-tool="road" title="Build road deck (R)"><svg class="ic" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 14h16"/><path d="M2 17h16"/><path d="M4 11h3M9 11h3M14 11h3"/></svg> Road</button>
+          <button id="t-move" data-tool="move" title="Move joints (M)"><svg class="ic" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v16M2 10h16"/><path d="M7.5 4.5L10 2l2.5 2.5M7.5 15.5L10 18l2.5-2.5M4.5 7.5L2 10l2.5 2.5M15.5 7.5L18 10l-2.5 2.5"/></svg> Move</button>
+          <button id="t-delete" data-tool="delete" title="Delete (D)"><svg class="ic" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11"/></svg> Delete</button>
+        </div>
+      </div>
+      <div class="group">
+        <div class="seg" role="group" aria-label="Timber size" id="sizes"></div>
+      </div>
+      <div class="group">
+        <button class="btn" id="undoBtn" title="Undo (Ctrl+Z)">↶</button>
+        <button class="btn" id="redoBtn" title="Redo (Ctrl+Y)">↷</button>
+        <button class="btn danger" id="clearBtn">Clear</button>
+      </div>
+      <label class="group" title="While you build, show the largest force each member or joint feels as the truck crosses"><span>Live forces</span>
+        <select id="liveSel"><option value="off">Off</option><option value="members">Members</option><option value="joints">Joints</option><option value="both">Both</option></select></label>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="cv" aria-label="Bridge building area"></canvas>
+      <div class="tip" id="tip" hidden></div>
+      <div class="toast" id="toast" hidden role="status"><span class="diamond"><i id="toastIcon">!</i></span><span id="toastText"></span></div>
+      <div class="legend" id="legend" hidden>
+        <span><i style="background:var(--tension)"></i>Pulled (tension)</span>
+        <span><i style="background:var(--compression)"></i>Pushed (compression)</span>
+        <span><svg width="34" height="12" aria-hidden="true"><path d="M2 6h30" stroke="var(--muted)" stroke-width="2" stroke-linecap="round"/></svg>→<svg width="34" height="14" aria-hidden="true"><path d="M5 7h24" stroke="var(--muted)" stroke-width="9" stroke-linecap="round"/></svg>bigger force</span>
+        <span><i style="background:var(--compression);box-shadow:0 0 0 3px #ffc72c"></i>yellow edge: over 80% of its limit</span>
+      </div>
+    </div>
+    <div class="testbar" id="testbar" hidden>
+      <div class="pos"><span class="small muted">Truck</span><input type="range" id="posSlider" min="0" max="1000" value="0" aria-label="Truck position"><span class="num small" id="posLabel">0.0 m</span></div>
+      <div class="group"><span class="small muted">Speed</span>
+        <div class="seg" role="group" aria-label="Speed" id="speedSeg">
+          <button data-speed="0.5">½×</button><button data-speed="1" aria-pressed="true">1×</button><button data-speed="2">2×</button>
+        </div>
+      </div>
+      <label class="group small"><span class="muted">Member loads</span>
+        <select id="mloadsSel"><option value="all">All members</option><option value="top">Busiest 6</option><option value="off">Off</option></select></label>
+      <label class="group small"><span class="muted">Joint loads</span>
+        <select id="loadsSel"><option value="top">Busiest 6</option><option value="all">All joints</option><option value="off">Off</option></select></label>
+      <label class="group small"><span class="muted">Bending shown</span>
+        <select id="exagSel"><option value="1">True size</option><option value="10" selected>10× bigger</option><option value="40">40× bigger</option></select></label>
+      <button class="btn" id="graphBtn"><svg class="ic" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v14h14"/><path d="M5 14l3.5-5 3 3L17 5"/></svg> Force graph</button>
+      <button class="btn" id="replayBtn">↻ Watch again</button>
+      <button class="btn primary" id="editBtn"><svg class="ic" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l1.2-4.2L13.5 3.5l3 3-9.3 9.3z"/></svg> Back to building</button>
+    </div>
+  </section>
+
+  <aside class="panel" id="panel">
+    <div class="card" id="resultCard" hidden></div>
+    <div class="card" id="statsCard"></div>
+    <div class="card" id="briefCard"></div>
+    <div class="card" id="invCard"></div>
+  </aside>
+</main>
+
+<dialog id="dlgLevels" aria-labelledby="dlgLevelsTitle">
+  <div class="dlghead"><h2 id="dlgLevelsTitle">Choose a building site</h2><button class="btn" data-close>Close</button></div>
+  <div class="dlgbody"><div class="levels" id="levelList"></div></div>
+</dialog>
+
+<dialog id="dlgGuide" aria-labelledby="dlgGuideTitle">
+  <div class="dlghead">
+    <h2 id="dlgGuideTitle">Theory</h2>
+    <div class="seg tabs" role="tablist" aria-label="Theory sections">
+      <button role="tab" id="tabTypes" aria-selected="true" aria-pressed="true" aria-controls="panTypes">Bridge types</button>
+      <button role="tab" id="tabHow" aria-selected="false" aria-pressed="false" aria-controls="panHow">How bridges work</button>
+    </div>
+    <button class="btn" data-close>Close</button>
+  </div>
+  <div class="dlgbody" id="panTypes" role="tabpanel" aria-labelledby="tabTypes">
+    <p class="muted" style="margin-top:0">Each diagram was worked out by the same calculator as the game, with weight spread along the road. <b style="color:var(--tension)">Red</b> members are pulled (tension). <b style="color:var(--compression)">Blue</b> members are pushed (compression). A thicker line means a bigger force. New to these words? Open <a href="#" id="toHow">How bridges work</a>.</p>
+    <div id="typeList"></div>
+  </div>
+  <div class="dlgbody theory" id="panHow" role="tabpanel" aria-labelledby="tabHow" hidden>
+
+    <section class="tcard wide">
+      <h3>Anatomy of a truss bridge</h3>
+      <div class="scroll anat">
+      <svg viewBox="0 0 680 290" role="img" aria-label="Labelled truss bridge: top chord, bottom chord with road deck, diagonals, verticals, end posts, joints, panel, pin and roller supports, abutments and span">
+        <defs><marker id="dimA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+        <rect x="0" y="182" width="80" height="70" fill="var(--line)"/><rect x="600" y="182" width="80" height="70" fill="var(--line)"/>
+        <g stroke="var(--wood)" stroke-width="7" stroke-linecap="round">
+          <path d="M80 170H600"/><path d="M166.7 90H513.3"/><path d="M80 170L166.7 90M513.3 90L600 170"/>
+          <path d="M166.7 90V170M253.3 90V170M340 90V170M426.7 90V170M513.3 90V170"/>
+          <path d="M166.7 90L253.3 170M253.3 90L340 170M513.3 90L426.7 170M426.7 90L340 170"/>
+        </g>
+        <rect x="80" y="170" width="520" height="9" fill="#b98a55" stroke="#7a5230"/>
+        <rect x="253.3" y="90" width="86.7" height="80" fill="var(--yellow)" opacity=".18"/>
+        <g fill="var(--steel)" stroke="var(--ink)" stroke-width="1.5">
+          <circle cx="80" cy="170" r="6"/><circle cx="166.7" cy="170" r="6"/><circle cx="253.3" cy="170" r="6"/><circle cx="340" cy="170" r="6"/><circle cx="426.7" cy="170" r="6"/><circle cx="513.3" cy="170" r="6"/><circle cx="600" cy="170" r="6"/>
+          <circle cx="166.7" cy="90" r="6"/><circle cx="253.3" cy="90" r="6"/><circle cx="340" cy="90" r="6"/><circle cx="426.7" cy="90" r="6"/><circle cx="513.3" cy="90" r="6"/>
+        </g>
+        <path d="M80 176L66 196H94Z" fill="#ef7d1a" stroke="#4d2600"/>
+        <path d="M600 176L588 191H612Z" fill="#ef7d1a" stroke="#4d2600"/><circle cx="593" cy="196" r="4" fill="#4d2600"/><circle cx="607" cy="196" r="4" fill="#4d2600"/>
+        <g class="lbl">
+          <text x="340" y="70" text-anchor="middle">Top chord</text>
+          <text x="340" y="210" text-anchor="middle">Bottom chord + road deck</text>
+          <text x="296" y="120" text-anchor="middle">Panel</text>
+          <path d="M210 128L180 40" class="lead"/><text x="180" y="34" text-anchor="middle">Diagonal</text>
+          <path d="M432 130L470 40" class="lead"/><text x="472" y="34" text-anchor="middle">Vertical</text>
+          <path d="M118 128L60 70" class="lead"/><text x="56" y="62" text-anchor="middle">End post</text>
+          <path d="M520 92L606 70" class="lead"/><text x="624" y="62" text-anchor="middle">Joint</text>
+          <text x="40" y="232" text-anchor="middle">Pin</text><text x="40" y="248" text-anchor="middle">Abutment</text>
+          <text x="640" y="232" text-anchor="middle">Roller</text><text x="640" y="248" text-anchor="middle">Abutment</text>
+        </g>
+        <path d="M80 272H600" stroke="var(--muted)" stroke-width="1.5" marker-start="url(#dimA)" marker-end="url(#dimA)"/>
+        <text class="lbl" x="340" y="266" text-anchor="middle">Span</text>
+      </svg>
+      </div>
+      <p>A <b>truss</b> is a frame of straight <b>members</b> joined at <b>joints</b>. The members along the top and bottom are the <b>chords</b>. The <b>diagonals</b> and <b>verticals</b> between them make the frame into triangles. One box between two verticals is a <b>panel</b>. The <b>span</b> is the distance between the supports. The ends rest on <b>abutments</b> in the banks; a support in the middle of a river is a <b>pier</b>.</p>
+    </section>
+
+    <section class="tcard">
+      <h3>Forces on a bridge</h3>
+      <svg viewBox="0 0 320 160" role="img" aria-label="Dead load arrows on the deck, two truck axle loads, and reaction arrows pushing up at the supports">
+        <defs><marker id="arF" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+        <rect x="0" y="104" width="40" height="56" fill="var(--line)"/><rect x="280" y="104" width="40" height="56" fill="var(--line)"/>
+        <path d="M40 100H280" stroke="var(--wood)" stroke-width="8"/>
+        <g stroke="var(--muted)" stroke-width="2" marker-end="url(#arF)"><path d="M60 72V94"/><path d="M95 72V94"/><path d="M225 72V94"/><path d="M260 72V94"/></g>
+        <rect x="125" y="58" width="48" height="30" rx="3" fill="#f7f7f4" stroke="var(--ink)"/><path d="M173 66h14l8 10v12h-22z" fill="#d9483b" stroke="var(--ink)"/>
+        <circle cx="138" cy="91" r="6" fill="var(--ink)"/><circle cx="184" cy="91" r="6" fill="var(--ink)"/>
+        <g stroke="var(--ink)" stroke-width="3.5" marker-end="url(#arF)"><path d="M138 106V134"/><path d="M184 106V140"/></g>
+        <g stroke="var(--ok)" stroke-width="3.5" marker-end="url(#arF)"><path d="M40 152V112"/><path d="M280 152V112"/></g>
+        <g class="lbl"><text x="78" y="64" text-anchor="middle">dead load</text><text x="161" y="154" text-anchor="middle">live load</text></g>
+        <text class="lbl" x="48" y="150">reaction</text><text class="lbl" x="272" y="150" text-anchor="end">reaction</text>
+      </svg>
+      <ul>
+        <li><b>Dead load</b>: the bridge's own weight. Heavier members add dead load, so oversizing everything is not free.</li>
+        <li><b>Live load</b>: traffic – here, the truck. It moves, so the forces change as it drives.</li>
+        <li><b>Weight</b> = mass × g. With g = 10 N/kg, a 1 t (1000 kg) truck pushes down with 10 000 N = 10 kN.</li>
+        <li>The ground pushes back up at the supports. These <b>reactions</b> balance all the loads.</li>
+        <li>Real bridges also face wind, snow, heat and earthquakes. This game leaves those out.</li>
+      </ul>
+    </section>
+
+    <section class="tcard">
+      <h3>Tension and compression</h3>
+      <svg viewBox="0 0 320 140" role="img" aria-label="A member pulled at both ends is in tension; a member pushed at both ends is in compression">
+        <defs><marker id="arT" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+        <rect x="80" y="28" width="160" height="14" rx="3" fill="var(--wood)" stroke="#7a5230"/>
+        <g stroke="var(--tension)" stroke-width="4" marker-end="url(#arT)"><path d="M76 35H26"/><path d="M244 35H294"/></g>
+        <text class="lbl" x="160" y="64" text-anchor="middle">Tension: pulled, stretches a tiny bit</text>
+        <rect x="80" y="90" width="160" height="14" rx="3" fill="var(--wood)" stroke="#7a5230"/>
+        <g stroke="var(--compression)" stroke-width="4" marker-end="url(#arT)"><path d="M22 97H72"/><path d="M298 97H248"/></g>
+        <text class="lbl" x="160" y="126" text-anchor="middle">Compression: pushed, squashes a tiny bit</text>
+      </svg>
+      <p>Every member in this game is either <b style="color:var(--tension)">pulled</b> or <b style="color:var(--compression)">pushed</b> along its length. A pulled member fails by <b>snapping</b>. A pushed member fails by <b>crushing</b> or, much more often, by <b>buckling</b>. Wood is strong both ways, so the shape of the bridge decides which members get which job.</p>
+    </section>
+
+    <section class="tcard">
+      <h3>Buckling</h3>
+      <svg viewBox="0 0 320 152" role="img" aria-label="A short pushed member stays straight; a long one bows sideways">
+        <defs><marker id="arB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+        <path d="M80 26V104" stroke="var(--wood)" stroke-width="10"/>
+        <g stroke="var(--compression)" stroke-width="3.5" marker-end="url(#arB)"><path d="M80 0V20"/><path d="M80 130V110"/></g>
+        <path d="M230 26Q268 65 230 104" stroke="var(--wood)" stroke-width="7" fill="none"/>
+        <g stroke="var(--compression)" stroke-width="3.5" marker-end="url(#arB)"><path d="M230 0V20"/><path d="M230 130V110"/></g>
+        <text class="lbl" x="80" y="148" text-anchor="middle">short or thick: holds</text><text class="lbl" x="236" y="148" text-anchor="middle">long or thin: bows</text>
+      </svg>
+      <p>A long, thin member that is pushed bows sideways and gives way well before the wood itself is crushed. The push it can take is <span class="formula">π²EI ÷ L²</span>, so <b>doubling the length cuts it to a quarter</b>. Pulled members do not buckle, so long members are best used in tension. Push limits in the game, in kN:</p>
+      <div class="scroll"><table class="nb" id="buckleTable"></table></div>
+    </section>
+
+    <section class="tcard">
+      <h3>Bending, and why trusses are deep</h3>
+      <svg viewBox="0 0 320 130" role="img" aria-label="A loaded beam bends: its top is squeezed and its bottom is stretched">
+        <defs><marker id="arM" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+        <path d="M30 58Q160 80 290 58L290 73Q160 95 30 73Z" fill="var(--compression)" opacity=".8"/>
+        <path d="M30 73Q160 95 290 73L290 88Q160 110 30 88Z" fill="var(--tension)" opacity=".8"/>
+        <path d="M40 90L28 110H52ZM280 90L268 110H292Z" fill="#ef7d1a" stroke="#4d2600"/>
+        <path d="M160 18V58" stroke="var(--ink)" stroke-width="3.5" marker-end="url(#arM)"/>
+        <text class="lbl" x="200" y="52">top squeezed</text><text class="lbl" x="200" y="122">bottom stretched</text>
+      </svg>
+      <p>A plain beam bends under load: the top is squeezed and the bottom is stretched. A truss does the same job with less material. Its top chord takes the squeeze and its bottom chord takes the stretch, held apart by the diagonals. The <b>deeper</b> the truss, the smaller the chord forces – but deeper also means longer diagonals and posts that can buckle.</p>
+    </section>
+
+    <section class="tcard">
+      <h3>Why triangles?</h3>
+      <svg viewBox="0 0 320 130" role="img" aria-label="A square frame can fold into a slanted shape; a triangle keeps its shape">
+        <path d="M40 30H110V100H40Z" fill="none" stroke="var(--wood)" stroke-width="6"/>
+        <path d="M40 100H110L140 30H70Z" fill="none" stroke="var(--bad)" stroke-width="2" stroke-dasharray="5 4"/>
+        <path d="M200 100H280L240 30Z" fill="none" stroke="var(--wood)" stroke-width="6" stroke-linejoin="round"/>
+        <g fill="var(--steel)" stroke="var(--ink)"><circle cx="40" cy="30" r="5"/><circle cx="110" cy="30" r="5"/><circle cx="40" cy="100" r="5"/><circle cx="110" cy="100" r="5"/><circle cx="200" cy="100" r="5"/><circle cx="280" cy="100" r="5"/><circle cx="240" cy="30" r="5"/></g>
+        <text class="lbl" x="85" y="122" text-anchor="middle">4 sides: folds</text><text class="lbl" x="240" y="122" text-anchor="middle">3 sides: rigid</text>
+      </svg>
+      <p>Joints are pins, so they can turn. A four-sided frame can fold without any member changing length – engineers call it a <b>mechanism</b>. A triangle can only change shape if a side gets longer or shorter, so it stays rigid. That is why every panel needs a diagonal. In the game, joints that can move freely get a red ring.</p>
+    </section>
+
+    <section class="tcard">
+      <h3>Joints</h3>
+      <svg viewBox="0 0 320 140" role="img" aria-label="Three members meet at a joint; their forces balance">
+        <defs><marker id="arJ" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+        <g stroke="var(--wood)" stroke-width="9" stroke-linecap="round"><path d="M160 50L60 124"/><path d="M160 50L260 124"/><path d="M160 50V134"/></g>
+        <path d="M100 95L142 63" stroke="var(--compression)" stroke-width="3.5" marker-end="url(#arJ)"/>
+        <path d="M220 95L178 63" stroke="var(--compression)" stroke-width="3.5" marker-end="url(#arJ)"/>
+        <path d="M168 64V112" stroke="var(--tension)" stroke-width="3.5" marker-end="url(#arJ)"/>
+        <circle cx="160" cy="50" r="9" fill="var(--steel)" stroke="var(--ink)" stroke-width="1.5"/>
+        <text class="lbl" x="160" y="26" text-anchor="middle">pushes and pulls add up to zero</text>
+      </svg>
+      <p>All forces meet at the joints. At every joint, the pushes and pulls of its members (plus any load on it) <b>balance exactly</b> – otherwise the joint would move. The game solves this balance for every joint at every truck position. A joint's load is the largest member force passing through its steel plate. Plates hold up to <b>450 kN</b>, so a very thick member can still fail at its joint.</p>
+    </section>
+
+    <section class="tcard">
+      <h3>Supports</h3>
+      <svg viewBox="0 0 320 130" role="img" aria-label="A pin support, a roller support, and an arch pushing outward on its supports">
+        <defs><marker id="arS" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+        <rect x="10" y="80" width="300" height="8" fill="var(--line)"/>
+        <path d="M55 46L38 76H72Z" fill="#ef7d1a" stroke="#4d2600"/><circle cx="55" cy="46" r="5" fill="var(--steel)" stroke="var(--ink)"/>
+        <path d="M150 46L136 68H164Z" fill="#ef7d1a" stroke="#4d2600"/><circle cx="143" cy="74" r="4.5" fill="#4d2600"/><circle cx="157" cy="74" r="4.5" fill="#4d2600"/><circle cx="150" cy="46" r="5" fill="var(--steel)" stroke="var(--ink)"/>
+        <path d="M128 40H112" stroke="var(--muted)" stroke-width="2" marker-end="url(#arS)"/><path d="M172 40H188" stroke="var(--muted)" stroke-width="2" marker-end="url(#arS)"/>
+        <path d="M228 78Q262 18 296 78" fill="none" stroke="var(--compression)" stroke-width="6"/>
+        <path d="M232 70H212" stroke="var(--ink)" stroke-width="3" marker-end="url(#arS)"/><path d="M292 70H312" stroke="var(--ink)" stroke-width="3" marker-end="url(#arS)"/>
+        <text class="lbl" x="55" y="108" text-anchor="middle">pin: fixed</text><text class="lbl" x="150" y="108" text-anchor="middle">roller: slides</text><text class="lbl" x="262" y="108" text-anchor="middle">arch pushes out</text>
+      </svg>
+      <p>A <b>pin</b> holds a joint in place but lets it turn. A <b>roller</b> holds it up but lets it slide sideways, so the bridge can grow and shrink with temperature. Each road in the game has one pin and one roller. An <b>arch</b> pushes outward at its feet (its <b>thrust</b>). It needs strong, fixed supports, like the low anchors on a canyon wall – or a <b>tie</b> joining its feet, as in a tied arch.</p>
+    </section>
+
+    <section class="tcard">
+      <h3>Measuring a design</h3>
+      <ul>
+        <li><b>Max truck load</b>: the heaviest truck the bridge can carry before the first member or joint fails.</li>
+        <li><b>Bridge mass</b>: all timber, road deck and joint plates.</li>
+        <li><b>Efficiency</b> = max load ÷ bridge mass. A bridge with efficiency 10 carries ten times its own mass. Science Olympiad scores bridges the same way.</li>
+        <li><b>% of limit</b>: how much of a part's strength is being used. 100% means it breaks.</li>
+        <li>A good design has no lazy members (pale, near 0%) and no member much closer to its limit than the others.</li>
+      </ul>
+    </section>
+
+    <section class="tcard wide">
+      <h3>Glossary</h3>
+      <dl class="gloss">
+        <dt>Abutment</dt><dd>The support at each end of a bridge, built into the bank.</dd>
+        <dt>Anchor</dt><dd>In the game, an orange point fixed to the ground.</dd>
+        <dt>Buckling</dt><dd>A pushed member bowing sideways and giving way.</dd>
+        <dt>Chord</dt><dd>A main member along the top or bottom of a truss.</dd>
+        <dt>Compression</dt><dd>Being pushed or squeezed.</dd>
+        <dt>Dead load</dt><dd>The weight of the bridge itself.</dd>
+        <dt>Deck</dt><dd>The surface the traffic drives on.</dd>
+        <dt>Deflection</dt><dd>How far the bridge bends down under load.</dd>
+        <dt>Diagonal</dt><dd>A sloping member between the chords.</dd>
+        <dt>Joint</dt><dd>A point where members connect.</dd>
+        <dt>kN</dt><dd>Kilonewton = 1000 newtons, about the weight of 100 kg.</dd>
+        <dt>Live load</dt><dd>Moving loads such as traffic.</dd>
+        <dt>Mechanism</dt><dd>A frame that can change shape without any member stretching – it will fold.</dd>
+        <dt>Member</dt><dd>One straight piece of a truss.</dd>
+        <dt>Panel</dt><dd>The space between two neighbouring verticals.</dd>
+        <dt>Pier</dt><dd>A support in the middle of a bridge.</dd>
+        <dt>Reaction</dt><dd>The force a support pushes back with.</dd>
+        <dt>Span</dt><dd>The distance between two supports.</dd>
+        <dt>Tension</dt><dd>Being pulled or stretched.</dd>
+        <dt>Thrust</dt><dd>The outward push at the feet of an arch.</dd>
+        <dt>Truss</dt><dd>A frame of straight members joined in triangles.</dd>
+        <dt>Vertical (post)</dt><dd>An upright member between the chords.</dd>
+        <dt>Zero-force member</dt><dd>A member that carries no force for a given load. It may still be needed when the load moves.</dd>
+      </dl>
+    </section>
+  </div>
+</dialog>
+
+<dialog id="dlgNotebook" aria-labelledby="dlgNotebookTitle">
+  <div class="dlghead"><h2 id="dlgNotebookTitle">Lab notebook</h2><button class="btn" data-close>Close</button></div>
+  <div class="dlgbody">
+    <div class="formrow">
+      <label class="f">Name<input id="nbName" autocomplete="name" placeholder="Your name"></label>
+      <label class="f">Class or team<input id="nbClass" placeholder="e.g. Period 3"></label>
+    </div>
+    <h3 style="margin:4px 0 6px">Investigation question</h3>
+    <p style="margin:0 0 10px">Which bridge type carries the most load for its mass? Test at least <b>4 different types</b>, record each trial, and use your data to answer.</p>
+    <div class="chips" id="nbTypes" style="margin-bottom:14px"></div>
+    <div class="scroll"><table class="nb" id="nbTable"></table></div>
+    <h3 style="margin:18px 0 6px">Conclusion</h3>
+    <div class="formrow">
+      <label class="f">Claim – which type was most efficient, and on which site?<textarea id="nbClaim"></textarea></label>
+      <label class="f">Evidence – which trials and numbers support it?<textarea id="nbEvidence"></textarea></label>
+      <label class="f">Reasoning – why does that type work well? Think about tension, compression and buckling.<textarea id="nbReason"></textarea></label>
+    </div>
+    <div class="btnrow">
+      <button class="btn primary" id="csvBtn">⬇ Download data (CSV)</button>
+      <button class="btn" id="copyBtn">Copy data for a spreadsheet</button>
+      <button class="btn" id="saveNbBtn">⬇ Save notebook file</button>
+      <label class="btn" for="loadNbFile" style="cursor:pointer">⬆ Open notebook file</label>
+      <input type="file" id="loadNbFile" accept=".json,application/json" hidden>
+    </div>
+    <p class="small muted" id="nbMsg" style="margin:8px 0 0"></p>
+  </div>
+</dialog>
+
+<dialog id="dlgSave" aria-labelledby="dlgSaveTitle">
+  <div class="dlghead"><h2 id="dlgSaveTitle">Save this trial</h2><button class="btn" data-close>Cancel</button></div>
+  <form class="dlgbody" id="saveForm" method="dialog">
+    <p id="saveSummary" style="margin-top:0"></p>
+    <div class="formrow">
+      <label class="f">Bridge type<select id="saveType" required></select></label>
+    </div>
+    <label class="f">Notes – what did you change, and what happened?<textarea id="saveNotes" placeholder="e.g. Made the truss 1 m deeper. The top chord stopped buckling."></textarea></label>
+    <div class="btnrow"><button class="btn primary" type="submit" id="saveConfirm">Save to notebook</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgGraph" aria-labelledby="dlgGraphTitle">
+  <div class="dlghead"><h2 id="dlgGraphTitle">Forces as the truck crosses</h2><button class="btn" data-close>Close</button></div>
+  <div class="dlgbody viz">
+    <p id="graphLead" style="margin-top:0"></p>
+    <div class="graphctl">
+      <div class="seg" role="group" aria-label="What to plot" id="graphMode">
+        <button data-gm="joint" aria-pressed="true">Joint loads</button><button data-gm="member" aria-pressed="false">Member forces</button>
+      </div>
+      <div class="seg" role="group" aria-label="Units" id="graphUnit">
+        <button data-gu="kn" aria-pressed="true">kN</button><button data-gu="pct" aria-pressed="false">% of limit</button>
+      </div>
+      <button class="btn" id="graphBusy">Show busiest</button>
+      <button class="btn" id="graphCopy">Copy data for a spreadsheet</button>
+    </div>
+    <div class="picks" id="graphPick" role="group" aria-label="Lines to show"></div>
+    <div class="gfig" id="graphFig"><svg id="graphSvg" role="img" aria-label="Line chart of force against truck position"></svg><div class="tip" id="graphTip" hidden></div></div>
+    <p class="small muted" id="graphNote" style="margin:6px 0 10px"></p>
+    <div class="scroll"><table class="nb" id="graphTable"></table></div>
+  </div>
+</dialog>
+
+<dialog id="dlgHelp" aria-labelledby="dlgHelpTitle">
+  <div class="dlghead"><h2 id="dlgHelpTitle">How to play</h2><button class="btn" data-close>Close</button></div>
+  <div class="dlgbody help">
+    <div>
+      <h3>Build</h3>
+      <ul>
+        <li><b>Road</b>: drag from the left bank to the right bank. Long drags are cut into 4 m deck pieces for you.</li>
+        <li><b>Build</b>: drag between points to add timber members. Everything snaps to a 1 m grid.</li>
+        <li>Picking a timber size switches to Build. Draw over a member, or tap it, to change it to the selected size.</li>
+        <li><b>Move</b> drags a joint. <b>Delete</b> (or right-click) removes a member or joint.</li>
+        <li>Only the orange anchors are fixed to the ground. A <b>roller</b> anchor (with wheels) can slide sideways, like a real expansion bearing.</li>
+        <li>Members can be up to 10 m long. Road pieces up to 4 m, and not steeper than 1 in 3.</li>
+        <li>Nothing may enter a red striped zone.</li>
+      </ul>
+      <h3 style="margin-top:14px">Keys</h3>
+      <p><kbd>B</kbd> build · <kbd>R</kbd> road · <kbd>M</kbd> move · <kbd>D</kbd> delete · <kbd>1</kbd>–<kbd>4</kbd> timber size · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Space</kbd> test · <kbd>Esc</kbd> back to building</p>
+    </div>
+    <div>
+      <h3>Test and measure</h3>
+      <ul>
+        <li>The truck drives across. A <b style="color:var(--tension)">red</b> line along a member means it is pulled, a <b style="color:var(--compression)">blue</b> line means it is pushed. The thicker the line, the bigger the force. A yellow edge means the member is over 80% of its limit.</li>
+        <li>Member labels show the force in kN and how much of the member's limit it uses. A grey “0 kN” tag marks a member that carries no force in that position. A member with no tag is too short on screen for one – hover over it to see its numbers. Joint labels show the load on each joint – the largest force passing through its connection.</li>
+        <li>If any member or joint goes past its limit, it breaks. If the rest cannot hold, the bridge falls.</li>
+        <li>After the test, drag the truck slider to see the forces at any position.</li>
+        <li><b>Force graph</b> plots the load on chosen joints or members against the truck's position. The highest point on each line is its critical position.</li>
+      </ul>
+      <h3 style="margin-top:14px">Score</h3>
+      <ul>
+        <li>★ The design truck crosses safely.</li>
+        <li>★ The cost is within the budget.</li>
+        <li>★ Efficiency reaches the site target.</li>
+      </ul>
+      <p><span class="formula">efficiency = max truck load ÷ bridge mass</span>, both in kg – the same idea as the Science Olympiad bridge score.</p>
+    </div>
+    <div>
+      <h3>The physics</h3>
+      <ul>
+        <li>Each member only pushes or pulls along its length (a pin-jointed truss). The game solves every joint's balance of forces with the stiffness method.</li>
+        <li>Timber: 500 kg/m³, stiffness E = 11 GPa, breaks at 30 MPa in tension and 25 MPa when crushed.</li>
+        <li><span class="formula">pull limit = 30 MPa × area</span></li>
+        <li><span class="formula">push limit = smaller of 25 MPa × area and π²EI ÷ L²</span>. The second one is Euler buckling: double the length and a member buckles at a quarter of the force.</li>
+        <li>Steel joint plates hold up to 450 kN and weigh 12 kg. The road deck adds 40 kg per metre.</li>
+        <li>Weight uses g = 10 N/kg. The truck puts 35% of its weight on the front axle and 65% on the rear, 4 m apart.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>For teachers</h3>
+      <ul>
+        <li>The <b>Theory</b> button explains bridge anatomy, loads, tension and compression, buckling, bending and supports, and shows 17 bridge types worked out by the game's own calculator.</li>
+        <li>Sites 2 to 6 each push students toward a different family: through truss, deck truss, arch, cable-stayed and multi-span. The Efficiency Lab is a fair test site for comparing any types.</li>
+        <li>Students record trials in the lab notebook, pick the bridge type, and write a claim–evidence–reasoning conclusion. Data downloads as CSV.</li>
+        <li>Notebooks and designs are kept in this browser only. Students can save a notebook file to hand in or move to another computer.</li>
+        <li>Simplifications: no bending in members, no wind, a static (slow) truck, and linear elastic behaviour until a member breaks.</li>
+      </ul>
+    </div>
+  </div>
+</dialog>
+
+<!--SCRIPTS-->
